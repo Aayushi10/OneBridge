@@ -1,41 +1,44 @@
 import React from 'react';
+import { Mic, Compass, BookmarkCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 const tabs = [
-  { id: 'home', icon: '🎙️', label: 'सहायक', labelEn: 'Assistant' },
-  { id: 'discover', icon: '🔍', label: 'खोजें', labelEn: 'Discover' },
-  { id: 'services', icon: '🗂️', label: 'मेरी सेवाएं', labelEn: 'My Services' },
+  { id: 'home', icon: Mic, label: 'सहायक', labelEn: 'Assistant' },
+  { id: 'discover', icon: Compass, label: 'खोजें', labelEn: 'Discover' },
+  { id: 'services', icon: BookmarkCheck, label: 'मेरी सेवाएं', labelEn: 'Saved' },
 ];
 
 export default function BottomNav() {
   const { activeTab, setActiveTab, savedSchemes, t } = useApp();
 
   return (
-    <nav className="bg-white border-t border-gray-100 px-2 py-2 safe-bottom shadow-[0_-4px_12px_rgba(0,0,0,0.06)] z-30"
-      role="navigation" aria-label={t('मुख्य नेविगेशन', 'Main navigation')}>
-      <div className="flex justify-around max-w-lg mx-auto">
-        {tabs.map(tab => {
+    <nav
+      className="md:hidden bg-white border-t border-slate-200 px-2 py-1.5 safe-bottom z-30"
+      role="navigation"
+      aria-label={t('मुख्य नेविगेशन', 'Main navigation')}
+    >
+      <div className="flex justify-around max-w-md mx-auto">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`nav-item relative ${isActive ? 'nav-item-active' : 'nav-item-inactive'}`}
+              className={`relative flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl transition-colors ${
+                isActive ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'
+              }`}
               aria-current={isActive ? 'page' : undefined}
-              aria-label={t(tab.label, tab.labelEn)}>
-              <span className={`text-2xl transition-transform ${isActive ? 'scale-110' : ''}`}>{tab.icon}</span>
-              <span className={`text-xs font-medium leading-tight text-center max-w-[64px] ${isActive ? 'text-primary' : 'text-gray-400'}`}>
+              aria-label={t(tab.label, tab.labelEn)}
+            >
+              <Icon className="w-5 h-5" />
+              <span className={`text-[11px] font-medium ${isActive ? 'font-semibold text-indigo-600' : 'text-slate-500'}`}>
                 {t(tab.label, tab.labelEn)}
               </span>
-              {/* Badge for My Services */}
               {tab.id === 'services' && savedSchemes.length > 0 && (
-                <span className="absolute top-1 right-2 w-5 h-5 bg-accent text-white text-xs font-bold rounded-full flex items-center justify-center">
+                <span className="absolute top-0.5 right-2 w-4 h-4 bg-indigo-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                   {savedSchemes.length}
                 </span>
-              )}
-              {/* Active indicator */}
-              {isActive && (
-                <span className="absolute -top-1 left-1/2 -translate-x-1/2 w-6 h-1 bg-primary rounded-full" />
               )}
             </button>
           );

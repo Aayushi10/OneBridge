@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,14 +6,12 @@
 
 @layer base {
   html {
-    font-size: 18px;
+    font-size: 16px;
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-background text-gray-800 font-sans;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    @apply bg-slate-50 text-slate-900 font-sans antialiased;
   }
 
   * {
@@ -23,74 +21,56 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-primary text-white px-6 py-3 rounded-xl font-semibold text-base
-           hover:bg-blue-900 active:scale-95 transition-all duration-200
-           focus:outline-none focus:ring-4 focus:ring-blue-300
-           min-h-[48px] flex items-center justify-center gap-2;
+    @apply bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-semibold text-sm
+           hover:bg-indigo-700 active:scale-[0.98] transition-all duration-150
+           focus:outline-none focus:ring-2 focus:ring-indigo-500/40
+           min-h-[42px] inline-flex items-center justify-center gap-2 shadow-sm;
   }
 
   .btn-secondary {
-    @apply bg-white text-primary border-2 border-primary px-6 py-3 rounded-xl font-semibold text-base
-           hover:bg-blue-50 active:scale-95 transition-all duration-200
-           focus:outline-none focus:ring-4 focus:ring-blue-200
-           min-h-[48px] flex items-center justify-center gap-2;
+    @apply bg-white text-slate-700 border border-slate-200 px-5 py-2.5 rounded-xl font-semibold text-sm
+           hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98] transition-all duration-150
+           focus:outline-none focus:ring-2 focus:ring-slate-300
+           min-h-[42px] inline-flex items-center justify-center gap-2;
   }
 
   .btn-accent {
-    @apply bg-accent text-white px-6 py-3 rounded-xl font-semibold text-base
-           hover:bg-orange-600 active:scale-95 transition-all duration-200
-           focus:outline-none focus:ring-4 focus:ring-orange-300
-           min-h-[48px] flex items-center justify-center gap-2;
+    @apply bg-slate-900 text-white px-5 py-2.5 rounded-xl font-semibold text-sm
+           hover:bg-slate-800 active:scale-[0.98] transition-all duration-150
+           min-h-[42px] inline-flex items-center justify-center gap-2;
   }
 
   .card {
-    @apply bg-white rounded-2xl shadow-md p-5 border border-gray-100;
+    @apply bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm;
   }
 
   .card-hover {
-    @apply card hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 cursor-pointer;
+    @apply card hover:border-indigo-200 hover:shadow-md transition-all duration-200 cursor-pointer;
   }
 
   .input-field {
-    @apply w-full px-4 py-3 border-2 border-gray-200 rounded-xl text-base
-           focus:outline-none focus:border-primary focus:ring-2 focus:ring-blue-100
-           placeholder:text-gray-400 bg-white;
+    @apply w-full px-4 py-2.5 border border-slate-200 rounded-xl text-sm
+           focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15
+           placeholder:text-slate-400 bg-white text-slate-900;
   }
 
   .badge-eligibility {
-    @apply inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200
-           text-xs font-semibold px-3 py-1.5 rounded-full;
+    @apply inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200/80
+           text-xs font-medium px-2.5 py-1 rounded-full;
   }
 
   .badge-success {
-    @apply inline-flex items-center gap-1 bg-green-50 text-green-700 border border-green-200
-           text-xs font-semibold px-3 py-1.5 rounded-full;
-  }
-
-  .section-title {
-    @apply text-xl font-bold text-primary;
-  }
-
-  .nav-item {
-    @apply flex flex-col items-center gap-1 px-4 py-2 rounded-xl transition-all duration-200
-           focus:outline-none focus:ring-2 focus:ring-blue-200 min-w-[64px];
-  }
-
-  .nav-item-active {
-    @apply text-primary font-semibold;
-  }
-
-  .nav-item-inactive {
-    @apply text-gray-400 hover:text-gray-600;
+    @apply inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200/80
+           text-xs font-medium px-3 py-1 rounded-full;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 bg-blue-50 text-primary text-sm
-           font-medium px-3 py-1.5 rounded-full border border-blue-100;
+    @apply inline-flex items-center gap-1.5 bg-indigo-50/80 text-indigo-700 text-xs
+           font-medium px-2.5 py-1 rounded-lg border border-indigo-100;
   }
 
   .disclaimer {
-    @apply text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-xl p-3 leading-relaxed;
+    @apply text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3 leading-relaxed;
   }
 }
 
@@ -106,24 +86,15 @@
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-
-  .text-primary { color: #1e3a8a; }
-  .bg-primary { background-color: #1e3a8a; }
-  .border-primary { border-color: #1e3a8a; }
-  .bg-accent { background-color: #f97316; }
-  .text-accent { color: #f97316; }
-  .bg-background { background-color: #faf9f7; }
-  .bg-success { background-color: #16a34a; }
-  .text-success { color: #16a34a; }
 }
 
-/* Waveform animation bars */
+/* Fluid audio waveform bars */
 .wave-bar {
   display: inline-block;
-  width: 4px;
-  border-radius: 2px;
-  background: #f97316;
-  animation: wave 1.2s ease-in-out infinite;
+  width: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #4F46E5 0%, #818CF8 100%);
+  animation: wave 1s ease-in-out infinite;
 }
 .wave-bar:nth-child(2) { animation-delay: 0.1s; }
 .wave-bar:nth-child(3) { animation-delay: 0.2s; }
@@ -133,38 +104,27 @@
 .wave-bar:nth-child(7) { animation-delay: 0s; }
 
 @keyframes wave {
-  0%, 100% { height: 8px; }
-  50% { height: 32px; }
+  0%, 100% { height: 6px; opacity: 0.5; }
+  50% { height: 26px; opacity: 1; }
 }
 
-/* Pulse ring for microphone */
 .pulse-ring {
   position: absolute;
   border-radius: 50%;
-  animation: pulse-ring 1.5s ease-out infinite;
-}
-@keyframes pulse-ring {
-  0% { transform: scale(0.9); opacity: 0.8; }
-  100% { transform: scale(1.8); opacity: 0; }
+  animation: pulse-ring 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Smooth page transitions */
 .page-enter {
-  animation: fadeIn 0.25s ease-in-out;
-}
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  animation: fadeIn 0.2s ease-out;
 }
 
-/* Custom scrollbar for scheme list */
 .scheme-scroll::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
 }
 .scheme-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
 .scheme-scroll::-webkit-scrollbar-thumb {
-  background: #c7d2fe;
-  border-radius: 2px;
+  background: #CBD5E1;
+  border-radius: 9999px;
 }

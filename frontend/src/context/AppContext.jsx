@@ -12,6 +12,8 @@ export function AppProvider({ children }) {
   const [showNoticeScanner, setShowNoticeScanner] = useState(false);
   const [showSchemeDetail, setShowSchemeDetail] = useState(null);
   const [showServiceDetail, setShowServiceDetail] = useState(null);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [ttsEnabled, setTtsEnabled] = useState(true);
 
   // Persisted state
   const [savedSchemes, setSavedSchemes] = useState(() => {
@@ -77,6 +79,8 @@ export function AppProvider({ children }) {
       showNoticeScanner, setShowNoticeScanner,
       showSchemeDetail, setShowSchemeDetail,
       showServiceDetail, setShowServiceDetail,
+      showProfileModal, setShowProfileModal,
+      ttsEnabled, setTtsEnabled,
       savedSchemes, saveScheme, unsaveScheme,
       checklist, toggleDoc,
     }}>
