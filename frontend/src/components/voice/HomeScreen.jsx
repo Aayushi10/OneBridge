@@ -1,33 +1,37 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useSpeech } from '../../hooks/useSpeech';
+import { sendChat } from '../../services/api';
 import { demoConversations } from '../../data/mockData';
 import ConversationView from '../conversation/ConversationView';
 
+// ── Waveform animation shown while listening ──────────────────────────────────
 function WaveformBars() {
   return (
     <div className="flex items-center gap-1.5 h-10" aria-hidden="true">
-      {[1,2,3,4,5,6,7].map(i => (
-        <div key={i} className="wave-bar" style={{ animationDelay: `${(i-1)*0.1}s` }} />
+      {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+        <div key={i} className="wave-bar" style={{ animationDelay: `${(i - 1) * 0.1}s` }} />
       ))}
     </div>
   );
 }
 
+// ── Mic button ────────────────────────────────────────────────────────────────
 function MicButton({ voiceState, onClick }) {
   const stateConfig = {
-    idle: { label: 'टैप करें और बोलें', labelEn: 'Tap to Speak', bg: 'bg-primary', ring: 'ring-primary/30', icon: '🎤' },
-    listening: { label: 'सुन रही हूँ...', labelEn: 'Listening...', bg: 'bg-red-500', ring: 'ring-red-400/40', icon: '🎙️' },
-    processing: { label: 'समझ रही हूँ...', labelEn: 'Processing...', bg: 'bg-orange-500', ring: 'ring-orange-400/40', icon: '⏳' },
-    responding: { label: 'जवाब दे रही हूँ...', labelEn: 'Responding...', bg: 'bg-green-600', ring: 'ring-green-400/40', icon: '💬' },
+    idle:       { label: 'टैप करें और बोलें', labelEn: 'Tap to Speak',     bg: 'bg-primary',      ring: 'ring-primary/30',      icon: '🎤' },
+    listening:  { label: 'सुन रही हूँ...',      labelEn: 'Listening...',      bg: 'bg-red-500',      ring: 'ring-red-400/40',      icon: '🎙️' },
+    processing: { label: 'समझ रही हूँ...',      labelEn: 'Processing...',     bg: 'bg-orange-500',   ring: 'ring-orange-400/40',   icon: '⏳' },
+    responding: { label: 'जवाब दे रही हूँ...', labelEn: 'Responding...',     bg: 'bg-green-600',    ring: 'ring-green-400/40',    icon: '💬' },
   };
   const cfg = stateConfig[voiceState] || stateConfig.idle;
 
   return (
     <div className="relative flex items-center justify-center">
-      {(voiceState === 'listening') && (
+      {voiceState === 'listening' && (
         <>
-          <div className={`pulse-ring w-28 h-28 border-4 border-red-400 opacity-30`} style={{ animationDelay: '0s' }} />
-          <div className={`pulse-ring w-28 h-28 border-4 border-red-300 opacity-20`} style={{ animationDelay: '0.5s' }} />
+          <div className="pulse-ring w-28 h-28 border-4 border-red-400 opacity-30" style={{ animationDelay: '0s' }} />
+          <div className="pulse-ring w-28 h-28 border-4 border-red-300 opacity-20" style={{ animationDelay: '0.5s' }} />
         </>
       )}
       <button
@@ -38,80 +42,174 @@ function MicButton({ voiceState, onClick }) {
           hover:scale-105 active:scale-95 disabled:opacity-70
           focus:outline-none focus:ring-8 focus:ring-blue-200`}
         aria-label={cfg.labelEn}
-        aria-pressed={voiceState === 'listening'}>
+        aria-pressed={voiceState === 'listening'}
+      >
         <span className="text-4xl">{cfg.icon}</span>
       </button>
     </div>
   );
 }
 
+// ── Main HomeScreen ───────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const {
     language, t, addMessage, voiceState, setVoiceState,
-    updateProfile, confirmProfile, setShowNoticeScanner, conversation,
-    clearConversation, setActiveTab,
+    confirmProfile, setShowNoticeScanner, conversation,
+    clearConversation, setActiveTab, setUserProfile,
   } = useApp();
 
-  const [inputText, setInputText] = useState('');
-  const [showInput, setShowInput] = useState(false);
-  const conversationEndRef = useRef(null);
+  const [inputText, setInputText]   = useState('');
+  const [sessionId]                 = useState(() => `ob-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const [sttError, setSttError]     = useState(null);
+  const conversationEndRef          = useRef(null);
 
+  const { startListening, stopListening, isListening, transcript, speak, isSpeaking, error: speechError, isSupported } = useSpeech({ language });
+
+  // Auto-scroll conversation
   useEffect(() => {
     conversationEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [conversation]);
 
+  // Keep voiceState in sync with STT state
+  useEffect(() => {
+    if (isListening) setVoiceState('listening');
+  }, [isListening, setVoiceState]);
+
+  // When STT finishes (isListening flips to false) and we have a transcript, send it
+  useEffect(() => {
+    if (!isListening && transcript && voiceState === 'listening') {
+      handleSendText(transcript);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isListening, transcript]);
+
+  // Bubble up speech errors
+  useEffect(() => {
+    if (speechError) setSttError(speechError);
+  }, [speechError]);
+
+  // ── Send text/voice turn to backend ────────────────────────────────────────
+  const handleSendText = useCallback(async (text) => {
+    const msg = (text || inputText).trim();
+    if (!msg) return;
+    setInputText('');
+    setSttError(null);
+    setVoiceState('processing');
+
+    addMessage({ type: 'user', text: msg });
+
+    try {
+      const data = await sendChat({ sessionId, transcript: msg, language });
+
+      // Sync profile into app context
+      if (data.confirmed_profile) {
+        const cp = data.confirmed_profile;
+        setUserProfile({
+          age:          cp.age,
+          district:     cp.district,
+          maritalStatus: cp.marital_status,
+          occupation:   cp.occupation,
+          annualIncome: cp.annual_income,
+          landholding:  cp.landholding,
+          gender:       cp.gender,
+          bplCard:      cp.bpl_card,
+        });
+      }
+
+      setVoiceState('responding');
+
+      // 1. Assistant text bubble
+      if (data.reply_text) {
+        addMessage({
+          type: 'assistant',
+          text: data.reply_text,
+          extractedProfile: data.extracted_profile
+            ? {
+                age:          data.extracted_profile.age,
+                district:     data.extracted_profile.district,
+                maritalStatus: data.extracted_profile.marital_status,
+                occupation:   data.extracted_profile.occupation,
+                landholding:  data.extracted_profile.landholding,
+              }
+            : null,
+        });
+      }
+
+      // 2. Confirmation bubble
+      if (data.needs_confirmation && data.confirmation_prompt) {
+        addMessage({ type: 'confirmation', text: data.confirmation_prompt });
+        speak(data.confirmation_prompt);
+      }
+
+      // 3. Scheme cards
+      if (data.matched_schemes?.length > 0) {
+        addMessage({
+          type: 'assistant',
+          text: '', // text already given above
+          schemes: data.matched_schemes.map((s) => s.scheme_id),
+          schemesData: data.matched_schemes,
+        });
+      }
+
+      // 4. Follow-up question (spoken)
+      if (data.next_question && !data.needs_confirmation) {
+        addMessage({ type: 'assistant', text: data.next_question });
+        speak(data.next_question);
+      } else if (data.reply_text && !data.needs_confirmation) {
+        speak(data.reply_text);
+      }
+
+    } catch (err) {
+      addMessage({
+        type: 'assistant',
+        text: t(
+          `क्षमा करें, कुछ तकनीकी समस्या आई। कृपया दोबारा प्रयास करें। (${err.message})`,
+          `Sorry, something went wrong. Please try again. (${err.message})`
+        ),
+      });
+    } finally {
+      setVoiceState('idle');
+    }
+  }, [inputText, sessionId, language, addMessage, setVoiceState, setUserProfile, speak, t]);
+
+  // ── Mic button click ────────────────────────────────────────────────────────
+  const handleMicClick = () => {
+    if (voiceState === 'idle') {
+      if (!isSupported.stt) {
+        setSttError(t(
+          'आपका ब्राउज़र वॉइस इनपुट को सपोर्ट नहीं करता। कृपया Chrome या Edge इस्तेमाल करें।',
+          'Your browser does not support voice input. Please use Chrome or Edge.'
+        ));
+        return;
+      }
+      setSttError(null);
+      startListening();
+    } else if (voiceState === 'listening') {
+      stopListening();
+    }
+  };
+
+  // ── Demo flows (use scripted mock data, not live backend) ──────────────────
   const simulateDemo = async (demoKey) => {
     const demo = demoConversations[demoKey];
     if (!demo) return;
     setVoiceState('listening');
-    await new Promise(r => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 800));
     setVoiceState('processing');
     for (const msg of demo.messages) {
-      await new Promise(r => setTimeout(r, 1200));
+      await new Promise((r) => setTimeout(r, 1200));
       addMessage(msg);
-      if (msg.type === 'confirmation') {
-        await new Promise(r => setTimeout(r, 600));
-      }
     }
-    setVoiceState('idle');
-  };
-
-  const handleMicClick = () => {
-    if (voiceState === 'idle') {
-      setVoiceState('listening');
-      setShowInput(true);
-      setTimeout(() => {
-        if (voiceState !== 'idle') setVoiceState('idle');
-      }, 5000);
-    } else {
-      setVoiceState('idle');
-    }
-  };
-
-  const handleSendText = async () => {
-    if (!inputText.trim()) return;
-    const text = inputText.trim();
-    setInputText('');
-    setVoiceState('processing');
-    addMessage({ type: 'user', text });
-    await new Promise(r => setTimeout(r, 1200));
-    addMessage({
-      type: 'assistant',
-      text: t(
-        `आपका सवाल प्राप्त हुआ: "${text}"\n\nमुझे आपकी समस्या समझ आई। कृपया "नमूना प्रश्न" में से एक चुनकर पूरी प्रक्रिया देखें, या Discover में योजनाएं खोजें।`,
-        `Your query received: "${text}"\n\nI understand your concern. Try one of the sample questions to see a full demonstration, or explore schemes in Discover.`
-      ),
-    });
     setVoiceState('idle');
   };
 
   const hasConversation = conversation.length > 0;
 
   const quickActions = [
-    { icon: '🔍', label: t('सरकारी योजनाएं', 'Government Schemes'), action: () => setActiveTab('discover') },
-    { icon: '🏛️', label: t('सरकारी सेवाएं', 'Government Services'), action: () => setActiveTab('discover') },
-    { icon: '📄', label: t('नोटिस समझें', 'Understand Notice'), action: () => setShowNoticeScanner(true) },
-    { icon: '📋', label: t('दस्तावेज़ खोजें', 'Find Documents'), action: () => setActiveTab('services') },
+    { icon: '🔍', label: t('सरकारी योजनाएं', 'Government Schemes'),    action: () => setActiveTab('discover') },
+    { icon: '🏛️', label: t('सरकारी सेवाएं', 'Government Services'),   action: () => setActiveTab('discover') },
+    { icon: '📄', label: t('नोटिस समझें', 'Understand Notice'),          action: () => setShowNoticeScanner(true) },
+    { icon: '📋', label: t('दस्तावेज़ खोजें', 'Find Documents'),         action: () => setActiveTab('services') },
   ];
 
   const demoButtons = [
@@ -133,7 +231,7 @@ export default function HomeScreen() {
       emoji: '📮',
       label: t('पेंशन अस्वीकृति नोटिस', 'Pension Rejection Notice'),
       subtitle: t('सरकारी नोटिस की भाषा समझें', 'Understand a government notice'),
-      action: () => { setShowNoticeScanner(true); },
+      action: () => setShowNoticeScanner(true),
       color: 'border-orange-200 bg-orange-50 hover:bg-orange-100',
     },
   ];
@@ -148,7 +246,7 @@ export default function HomeScreen() {
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-5">
-          {/* Welcome */}
+          {/* Welcome card */}
           <div className="card bg-gradient-to-br from-primary to-blue-800 text-white">
             <div className="flex items-start gap-3 mb-3">
               <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl flex-shrink-0">🏛️</div>
@@ -169,6 +267,16 @@ export default function HomeScreen() {
             </p>
           </div>
 
+          {/* Voice support hint */}
+          {!isSupported.stt && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-xl px-4 py-3 text-xs text-yellow-800">
+              ⚠️ {t(
+                'आपका ब्राउज़र वॉइस इनपुट सपोर्ट नहीं करता। कृपया Chrome या Edge इस्तेमाल करें।',
+                'Your browser does not support voice input. Please use Chrome or Edge.'
+              )}
+            </div>
+          )}
+
           {/* Quick Actions */}
           <div>
             <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wide mb-3 px-1">
@@ -176,8 +284,7 @@ export default function HomeScreen() {
             </h3>
             <div className="grid grid-cols-2 gap-3">
               {quickActions.map((action, i) => (
-                <button key={i} onClick={action.action}
-                  className="card-hover text-left p-4 flex flex-col gap-2">
+                <button key={i} onClick={action.action} className="card-hover text-left p-4 flex flex-col gap-2">
                   <span className="text-2xl">{action.icon}</span>
                   <span className="font-semibold text-primary text-sm leading-tight">{action.label}</span>
                 </button>
@@ -192,8 +299,10 @@ export default function HomeScreen() {
             </h3>
             <div className="space-y-2.5">
               {demoButtons.map((demo, i) => (
-                <button key={i} onClick={demo.action} disabled={voiceState !== 'idle'}
-                  className={`w-full border-2 rounded-2xl p-4 text-left transition-all duration-200 disabled:opacity-50 ${demo.color}`}>
+                <button
+                  key={i} onClick={demo.action} disabled={voiceState !== 'idle'}
+                  className={`w-full border-2 rounded-2xl p-4 text-left transition-all duration-200 disabled:opacity-50 ${demo.color}`}
+                >
                   <div className="flex items-center gap-3">
                     <span className="text-2xl flex-shrink-0">{demo.emoji}</span>
                     <div>
@@ -210,13 +319,27 @@ export default function HomeScreen() {
       )}
 
       {/* Voice & Input Area */}
-      <div className="bg-white border-t border-gray-100 px-4 pb-2 pt-4 space-y-4">
+      <div className="bg-white border-t border-gray-100 px-4 pb-2 pt-4 space-y-3">
+        {/* STT error */}
+        {sttError && (
+          <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 animate-fade-in">
+            ⚠️ {sttError}
+          </div>
+        )}
+
+        {/* Live interim transcript while listening */}
+        {isListening && transcript && (
+          <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 text-sm text-blue-800 italic animate-fade-in">
+            🎙️ {transcript}
+          </div>
+        )}
+
         {/* State indicator */}
         {voiceState !== 'idle' && (
           <div className="flex items-center justify-center gap-3 py-1 animate-fade-in">
             {voiceState === 'listening' && <WaveformBars />}
             <span className="text-sm font-medium text-gray-500">
-              {voiceState === 'listening' && t('सुन रही हूँ...', 'Listening...')}
+              {voiceState === 'listening'  && t('सुन रही हूँ...', 'Listening...')}
               {voiceState === 'processing' && (
                 <span className="flex items-center gap-2">
                   <span className="inline-block w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -228,27 +351,43 @@ export default function HomeScreen() {
           </div>
         )}
 
+        {/* Speaking indicator */}
+        {isSpeaking && (
+          <div className="flex items-center justify-center gap-2 text-xs text-green-700 animate-fade-in">
+            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+            {t('बोल रही हूँ...', 'Speaking...')}
+          </div>
+        )}
+
         {/* Mic + Text Input row */}
         <div className="flex items-center gap-3">
           <MicButton voiceState={voiceState} onClick={handleMicClick} />
           <div className="flex-1 flex flex-col gap-2">
             <div className="flex gap-2">
               <input
-                type="text" value={inputText} onChange={e => setInputText(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleSendText()}
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSendText()}
                 placeholder={t('या यहाँ टाइप करें...', 'Or type here...')}
                 className="input-field flex-1 py-2.5 text-sm"
                 aria-label={t('संदेश टाइप करें', 'Type a message')}
+                disabled={voiceState === 'processing'}
               />
-              <button onClick={handleSendText} disabled={!inputText.trim()}
+              <button
+                onClick={() => handleSendText()}
+                disabled={!inputText.trim() || voiceState === 'processing'}
                 className="bg-primary text-white px-4 py-2.5 rounded-xl disabled:opacity-50 hover:bg-blue-900 transition-colors"
-                aria-label={t('भेजें', 'Send')}>
+                aria-label={t('भेजें', 'Send')}
+              >
                 ➤
               </button>
             </div>
             {hasConversation && (
-              <button onClick={clearConversation}
-                className="text-xs text-gray-400 hover:text-red-500 transition-colors text-left">
+              <button
+                onClick={clearConversation}
+                className="text-xs text-gray-400 hover:text-red-500 transition-colors text-left"
+              >
                 🗑️ {t('बातचीत साफ करें', 'Clear conversation')}
               </button>
             )}

@@ -1,66 +1,67 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { sampleNoticeText } from '../../data/mockData';
-
-const SAMPLE_ANALYSIS = {
-  summary: 'आपकी विधवा पेंशन आवेदन इसलिए अस्वीकार की गई क्योंकि आपने पति का मृत्यु प्रमाण पत्र और BPL प्रमाण पत्र नहीं जमा किए।',
-  summaryEn: 'Your widow pension application was rejected because the husband\'s death certificate and BPL certificate were not submitted.',
-  deadline: '15 दिसंबर 2024',
-  deadlineEn: '15 December 2024',
-  actionSteps: [
-    { hi: 'ग्राम पंचायत से पति का मृत्यु प्रमाण पत्र प्राप्त करें', en: 'Get the husband\'s death certificate from Gram Panchayat' },
-    { hi: 'BPL प्रमाण पत्र का नवीनीकरण करवाएं', en: 'Get BPL certificate renewed from Talathi office' },
-    { hi: 'तहसीलदार कार्यालय में अपील फॉर्म भरें', en: 'Fill the appeal form at the Tahsildar\'s office' },
-    { hi: 'सभी दस्तावेज़ के साथ 15 दिसंबर से पहले जमा करें', en: 'Submit all documents before 15 December 2024' },
-  ],
-  checklistItems: [
-    'Death Certificate (Husband)',
-    'BPL Certificate (Renewed)',
-    'Aadhaar Card',
-    'Appeal Form (Pension Dept.)',
-    'Passbook copy for DBT',
-  ],
-};
+import { explainSampleNotice, explainUploadedNotice } from '../../services/api';
 
 export default function NoticeScannerModal() {
-  const { setShowNoticeScanner, t, saveScheme, toggleDoc, setActiveTab, language } = useApp();
-  const [step, setStep] = useState('upload'); // upload | preview | analysis
+  const { setShowNoticeScanner, t, saveScheme, toggleDoc, language } = useApp();
+  const [step, setStep] = useState('upload'); // upload | preview | analyzing | analysis | error
   const [imagePreview, setImagePreview] = useState(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [isSample, setIsSample] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [addedToChecklist, setAddedToChecklist] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const fileRef = useRef(null);
 
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.type)) {
-      alert(t('असमर्थित फ़ाइल प्रारूप। कृपया JPG, PNG या PDF अपलोड करें।', 'Unsupported format. Please upload JPG, PNG, or PDF.'));
+      alert(t('असमर्थित फ़ाइल प्रारूप। कृपया JPG, PNG या WEBP अपलोड करें।', 'Unsupported format. Please upload JPG, PNG, or WEBP.'));
       return;
     }
+    setUploadedFile(file);
+    setIsSample(false);
     const reader = new FileReader();
-    reader.onload = (ev) => { setImagePreview(ev.target.result); setStep('preview'); };
+    reader.onload = (ev) => {
+      setImagePreview(ev.target.result);
+      setStep('preview');
+    };
     reader.readAsDataURL(file);
   };
 
   const loadSampleNotice = () => {
     setImagePreview('sample');
+    setIsSample(true);
+    setUploadedFile(null);
     setStep('preview');
   };
 
   const analyzeNotice = async () => {
-    setIsAnalyzing(true);
-    await new Promise(r => setTimeout(r, 2200));
-    setAnalysis(SAMPLE_ANALYSIS);
-    setIsAnalyzing(false);
-    setStep('analysis');
+    setStep('analyzing');
+    setErrorMsg('');
+    try {
+      let result;
+      if (isSample) {
+        result = await explainSampleNotice('pension_rejection', language);
+      } else if (uploadedFile) {
+        result = await explainUploadedNotice(uploadedFile, language);
+      } else {
+        throw new Error('No notice to analyze');
+      }
+      setAnalysis(result);
+      setStep('analysis');
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to analyze notice.');
+      setStep('error');
+    }
   };
 
   const addToChecklist = () => {
-    SAMPLE_ANALYSIS.checklistItems.forEach(item => {
-      toggleDoc('widow-pension', item);
-    });
+    const items = analysis?.action_steps || [];
+    items.forEach((item) => toggleDoc('widow-pension', item));
     saveScheme('widow-pension');
     setAddedToChecklist(true);
   };
@@ -69,8 +70,11 @@ export default function NoticeScannerModal() {
     setShowNoticeScanner(false);
     setStep('upload');
     setImagePreview(null);
+    setUploadedFile(null);
+    setIsSample(false);
     setAnalysis(null);
     setAddedToChecklist(false);
+    setErrorMsg('');
   };
 
   return (
@@ -87,36 +91,59 @@ export default function NoticeScannerModal() {
           <button onClick={close} className="text-white/80 hover:text-white text-2xl p-1" aria-label="Close">×</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto scheme-scroll">
+        <div className="flex-1 overflow-y-auto">
           {/* Step: Upload */}
           {step === 'upload' && (
             <div className="p-5 space-y-5">
-              <div className="disclaimer">
+              <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-xs text-blue-800">
                 ℹ️ {t(
-                  'यह सुविधा केवल प्रदर्शन उद्देश्य के लिए है। कोई वास्तविक AI प्रोसेसिंग नहीं होती। नमूना नोटिस विश्लेषण देखने के लिए "नमूना नोटिस लोड करें" दबाएं।',
-                  'This feature is for demonstration only. No real AI processing occurs. Press "Load Sample Notice" to see a demonstration analysis.'
+                  'अपने सरकारी नोटिस की फोटो अपलोड करें या नमूना नोटिस देखें।',
+                  'Upload a photo of your government notice, or try the sample notice.'
                 )}
               </div>
 
               {/* Upload area */}
               <div
                 onClick={() => fileRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 rounded-2xl p-10 text-center cursor-pointer hover:border-primary hover:bg-blue-50 transition-all">
-                <input ref={fileRef} type="file" accept="image/*,.pdf" onChange={handleFileUpload} className="hidden" aria-label="Upload notice image" />
+                className="border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center cursor-pointer hover:border-primary hover:bg-blue-50 transition-all"
+              >
                 <div className="text-5xl mb-3">📸</div>
-                <p className="font-semibold text-gray-700">{t('नोटिस की फोटो अपलोड करें', 'Upload a photo of the notice')}</p>
-                <p className="text-gray-400 text-sm mt-1">JPG, PNG, PDF</p>
+                <p className="font-semibold text-gray-700 text-sm">
+                  {t('नोटिस की फोटो अपलोड करें', 'Upload notice photo')}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">JPG, PNG, WEBP</p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleFileUpload}
+                />
               </div>
 
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-gray-200" />
-                <span className="text-sm text-gray-400">{t('या', 'or')}</span>
+                <span className="text-xs text-gray-400">{t('या', 'OR')}</span>
                 <div className="flex-1 h-px bg-gray-200" />
               </div>
 
-              <button onClick={loadSampleNotice}
-                className="btn-accent w-full py-4 text-base">
-                📋 {t('नमूना पेंशन अस्वीकृति नोटिस लोड करें', 'Load Sample Pension Rejection Notice')}
+              {/* Sample notice */}
+              <button
+                onClick={loadSampleNotice}
+                className="w-full border-2 border-orange-200 bg-orange-50 hover:bg-orange-100 rounded-2xl p-4 text-left transition-all"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">📮</span>
+                  <div>
+                    <p className="font-semibold text-gray-800 text-sm">
+                      {t('नमूना नोटिस लोड करें', 'Load Sample Notice')}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {t('विधवा पेंशन अस्वीकृति — सातारा', 'Widow Pension Rejection — Satara')}
+                    </p>
+                  </div>
+                  <span className="ml-auto text-orange-400">▶</span>
+                </div>
               </button>
             </div>
           )}
@@ -124,98 +151,105 @@ export default function NoticeScannerModal() {
           {/* Step: Preview */}
           {step === 'preview' && (
             <div className="p-5 space-y-5">
-              {/* Notice preview */}
               {imagePreview === 'sample' ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-2xl p-5 font-mono text-xs leading-relaxed text-gray-700 max-h-72 overflow-y-auto">
-                  <div className="text-center font-bold text-primary mb-3 not-italic text-sm">{sampleNoticeText.title}</div>
-                  <div className="text-xs text-gray-500 mb-1">
-                    <span>क्रमांक: {sampleNoticeText.refNo}</span> &nbsp;|&nbsp;
-                    <span>दिनांक: {sampleNoticeText.date}</span>
-                  </div>
-                  <div className="font-bold mb-3">विषय: {sampleNoticeText.subject}</div>
-                  <div className="whitespace-pre-line">{sampleNoticeText.content}</div>
+                <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 font-mono text-xs text-gray-700 leading-relaxed max-h-72 overflow-y-auto">
+                  <p className="font-bold text-center text-sm mb-2">{sampleNoticeText.title}</p>
+                  <p className="text-gray-500 text-center mb-3">{sampleNoticeText.refNo} | {sampleNoticeText.date}</p>
+                  <p className="font-semibold mb-2">{sampleNoticeText.subject}</p>
+                  <pre className="whitespace-pre-wrap text-xs">{sampleNoticeText.content}</pre>
                 </div>
               ) : (
-                <div className="rounded-2xl overflow-hidden border border-gray-200">
-                  <img src={imagePreview} alt="Uploaded notice" className="w-full object-contain max-h-72" />
-                </div>
+                <img src={imagePreview} alt="Uploaded notice" className="w-full rounded-xl border border-gray-200 max-h-72 object-contain" />
               )}
 
-              <button onClick={analyzeNotice} disabled={isAnalyzing}
-                className="btn-primary w-full py-4 text-base disabled:opacity-70">
-                {isAnalyzing ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    {t('विश्लेषण हो रहा है...', 'Analyzing...')}
-                  </span>
-                ) : (
-                  `🔍 ${t('इस नोटिस को समझाएं', 'Explain This Notice')}`
-                )}
-              </button>
+              <div className="flex gap-3">
+                <button onClick={() => setStep('upload')} className="flex-1 border-2 border-gray-300 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:border-gray-400 transition-colors">
+                  ← {t('वापस', 'Back')}
+                </button>
+                <button onClick={analyzeNotice} className="flex-1 bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-blue-900 transition-colors">
+                  🔍 {t('विश्लेषण करें', 'Analyze Notice')}
+                </button>
+              </div>
+            </div>
+          )}
 
-              <button onClick={() => setStep('upload')} className="btn-secondary w-full text-sm">
-                ← {t('वापस जाएं', 'Go Back')}
+          {/* Step: Analyzing */}
+          {step === 'analyzing' && (
+            <div className="p-10 flex flex-col items-center justify-center gap-4 text-center">
+              <div className="w-14 h-14 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="font-semibold text-gray-700">
+                {t('नोटिस पढ़ी जा रही है...', 'Analyzing your notice...')}
+              </p>
+              <p className="text-xs text-gray-400">
+                {t('AI नोटिस की भाषा समझ रहा है', 'AI is reading the notice language')}
+              </p>
+            </div>
+          )}
+
+          {/* Step: Error */}
+          {step === 'error' && (
+            <div className="p-6 space-y-4">
+              <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-800">
+                ⚠️ {errorMsg}
+              </div>
+              <button onClick={() => setStep('upload')} className="w-full border-2 border-gray-300 text-gray-700 py-3 rounded-xl font-semibold text-sm hover:border-gray-400 transition-colors">
+                ← {t('वापस', 'Try again')}
               </button>
             </div>
           )}
 
-          {/* Step: Analysis */}
+          {/* Step: Analysis result */}
           {step === 'analysis' && analysis && (
-            <div className="p-5 space-y-4 animate-fade-in">
-              {/* Summary */}
-              <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4">
-                <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">📋 {t('सरल सारांश', 'Simple Summary')}</p>
-                <p className="text-blue-800 text-sm leading-relaxed">
-                  {language === 'hi' ? analysis.summary : analysis.summaryEn}
-                </p>
+            <div className="p-5 space-y-4">
+              {/* Explanation */}
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">📋 {t('सरल भाषा में', 'Plain Language Summary')}</p>
+                <p className="text-sm text-blue-900 leading-relaxed">{analysis.explanation_3_sentences}</p>
               </div>
 
               {/* Deadline */}
-              <div className="bg-red-50 border-2 border-red-300 rounded-2xl p-4">
-                <p className="text-xs font-bold text-red-600 uppercase tracking-wide mb-1">⚠️ {t('महत्वपूर्ण तिथि', 'Important Deadline')}</p>
-                <p className="text-red-700 font-bold text-base">
-                  {language === 'hi' ? analysis.deadline : analysis.deadlineEn}
-                </p>
-                <p className="text-red-600 text-xs mt-1">{t('इस तिथि तक दस्तावेज़ जमा करें', 'Submit documents by this date')}</p>
-              </div>
-
-              {/* Action steps */}
-              <div>
-                <p className="text-sm font-bold text-gray-700 mb-3">📝 {t('अगले कदम:', 'Action Steps:')}</p>
-                <ol className="space-y-2">
-                  {analysis.actionSteps.map((step, i) => (
-                    <li key={i} className="flex items-start gap-3 p-3 bg-white border border-gray-200 rounded-xl">
-                      <span className="w-6 h-6 bg-primary text-white rounded-full text-xs flex items-center justify-center font-bold flex-shrink-0 mt-0.5">{i+1}</span>
-                      <span className="text-sm text-gray-700">{language === 'hi' ? step.hi : step.en}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Add to checklist */}
-              {!addedToChecklist ? (
-                <button onClick={addToChecklist} className="btn-accent w-full py-3">
-                  ✅ {t('अगले कदम My Services में जोड़ें', 'Add Next Steps to My Services')}
-                </button>
-              ) : (
-                <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-3">
-                  <span className="text-green-600 text-2xl">✓</span>
-                  <div>
-                    <p className="font-semibold text-green-700 text-sm">{t('My Services में जोड़ा गया', 'Added to My Services')}</p>
-                    <button onClick={() => { close(); setActiveTab('services'); }}
-                      className="text-xs text-primary underline mt-0.5">
-                      {t('My Services देखें →', 'View My Services →')}
-                    </button>
-                  </div>
+              {analysis.deadline && (
+                <div className={`border rounded-xl p-3 ${analysis.is_urgent ? 'bg-red-50 border-red-300' : 'bg-yellow-50 border-yellow-300'}`}>
+                  <p className={`font-semibold text-sm ${analysis.is_urgent ? 'text-red-700' : 'text-yellow-800'}`}>
+                    ⏰ {t('अंतिम तिथि:', 'Deadline:')} {analysis.deadline}
+                  </p>
                 </div>
               )}
 
-              <div className="disclaimer">
-                ⚠️ {t(
-                  'यह विश्लेषण केवल प्रदर्शन के लिए है। कानूनी नोटिस के लिए कृपया संबंधित कार्यालय से संपर्क करें।',
-                  'This analysis is for demonstration only. For legal notices, please contact the relevant government office.'
-                )}
-              </div>
+              {/* Action Steps */}
+              {analysis.action_steps?.length > 0 && (
+                <div>
+                  <p className="text-xs font-bold text-gray-600 uppercase tracking-wide mb-2">{t('अगले कदम:', 'What to do next:')}</p>
+                  <ol className="space-y-2">
+                    {analysis.action_steps.map((step, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                        <span className="w-5 h-5 bg-primary text-white rounded-full text-xs flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {/* Add to checklist */}
+              {!addedToChecklist ? (
+                <button onClick={addToChecklist} className="w-full bg-green-600 text-white py-3 rounded-xl font-semibold text-sm hover:bg-green-700 transition-colors">
+                  ✅ {t('दस्तावेज़ सूची में जोड़ें', 'Add Documents to My Checklist')}
+                </button>
+              ) : (
+                <div className="bg-green-50 border border-green-300 rounded-xl p-3 text-center text-sm text-green-700 font-semibold">
+                  ✓ {t('दस्तावेज़ सूची में जोड़ दिया गया', 'Added to your document checklist')}
+                </div>
+              )}
+
+              {/* Disclaimer */}
+              {analysis.disclaimer && (
+                <p className="text-xs text-gray-400 leading-relaxed">{analysis.disclaimer}</p>
+              )}
+
+              <button onClick={() => setStep('upload')} className="w-full border-2 border-gray-200 text-gray-500 py-2.5 rounded-xl text-sm hover:border-gray-300 transition-colors">
+                {t('नई नोटिस स्कैन करें', 'Scan Another Notice')}
+              </button>
             </div>
           )}
         </div>

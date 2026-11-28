@@ -118,8 +118,15 @@ export default function ConversationView({ onProfileEdit }) {
                 }`}>
                 {msg.text}
               </div>
-              {/* Scheme cards */}
-              {msg.schemes && msg.schemes.length > 0 && (
+              {/* Scheme cards — support both live API schemesData and legacy mock schemes[] */}
+              {msg.schemesData && msg.schemesData.length > 0 && (
+                <div className="w-full space-y-2 mt-1">
+                  {msg.schemesData.map(sd => (
+                    <SchemeCard key={sd.scheme_id} schemeId={sd.scheme_id} schemeData={sd} compact />
+                  ))}
+                </div>
+              )}
+              {!msg.schemesData && msg.schemes && msg.schemes.length > 0 && (
                 <div className="w-full space-y-2 mt-1">
                   {msg.schemes.map(id => <SchemeCard key={id} schemeId={id} compact />)}
                 </div>
