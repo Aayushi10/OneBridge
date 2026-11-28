@@ -108,6 +108,11 @@
   50% { height: 26px; opacity: 1; }
 }
 
+@keyframes wavePulse {
+  0% { transform: scaleY(0.4); opacity: 0.6; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+
 .pulse-ring {
   position: absolute;
   border-radius: 50%;
