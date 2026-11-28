@@ -1,0 +1,92 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+
+const AppContext = createContext(null);
+
+export function AppProvider({ children }) {
+  const [language, setLanguage] = useState('hi'); // 'hi' | 'en'
+  const [activeTab, setActiveTab] = useState('home');
+  const [conversation, setConversation] = useState([]);
+  const [userProfile, setUserProfile] = useState({});
+  const [profileConfirmed, setProfileConfirmed] = useState(false);
+  const [voiceState, setVoiceState] = useState('idle'); // idle | listening | processing | responding
+  const [showNoticeScanner, setShowNoticeScanner] = useState(false);
+  const [showSchemeDetail, setShowSchemeDetail] = useState(null);
+  const [showServiceDetail, setShowServiceDetail] = useState(null);
+
+  // Persisted state
+  const [savedSchemes, setSavedSchemes] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ob_saved_schemes') || '[]'); } catch { return []; }
+  });
+  const [checklist, setChecklist] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('ob_checklist') || '{}'); } catch { return {}; }
+  });
+
+  useEffect(() => {
+    localStorage.setItem('ob_saved_schemes', JSON.stringify(savedSchemes));
+  }, [savedSchemes]);
+
+  useEffect(() => {
+    localStorage.setItem('ob_checklist', JSON.stringify(checklist));
+  }, [checklist]);
+
+  const saveScheme = (schemeId) => {
+    setSavedSchemes(prev => prev.includes(schemeId) ? prev : [...prev, schemeId]);
+  };
+
+  const unsaveScheme = (schemeId) => {
+    setSavedSchemes(prev => prev.filter(id => id !== schemeId));
+  };
+
+  const toggleDoc = (schemeId, docName) => {
+    setChecklist(prev => {
+      const schemeChecks = prev[schemeId] || {};
+      return { ...prev, [schemeId]: { ...schemeChecks, [docName]: !schemeChecks[docName] } };
+    });
+  };
+
+  const addMessage = (msg) => {
+    setConversation(prev => [...prev, { ...msg, id: Date.now() + Math.random(), time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
+  };
+
+  const updateProfile = (updates) => {
+    setUserProfile(prev => ({ ...prev, ...updates }));
+  };
+
+  const confirmProfile = () => {
+    setProfileConfirmed(true);
+  };
+
+  const clearConversation = () => {
+    if (window.confirm(language === 'hi' ? 'क्या आप बातचीत साफ करना चाहते हैं?' : 'Clear the conversation?')) {
+      setConversation([]);
+      setUserProfile({});
+      setProfileConfirmed(false);
+      setVoiceState('idle');
+    }
+  };
+
+  const t = (hi, en) => language === 'hi' ? hi : en;
+
+  return (
+    <AppContext.Provider value={{
+      language, setLanguage, t,
+      activeTab, setActiveTab,
+      conversation, addMessage, clearConversation,
+      userProfile, updateProfile, profileConfirmed, confirmProfile, setUserProfile,
+      voiceState, setVoiceState,
+      showNoticeScanner, setShowNoticeScanner,
+      showSchemeDetail, setShowSchemeDetail,
+      showServiceDetail, setShowServiceDetail,
+      savedSchemes, saveScheme, unsaveScheme,
+      checklist, toggleDoc,
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export const useApp = () => {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+};
