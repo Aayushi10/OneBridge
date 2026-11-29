@@ -155,3 +155,55 @@ def test_notice_explain_upload_valid_and_invalid() -> None:
         data={"language": "en"},
     )
     assert res_bad.status_code == 400
+
+
+def test_zero_api_key_pension_journey(monkeypatch) -> None:
+    """Complete pension discovery journey must work deterministically with no GEMINI_API_KEY."""
+    from app.core.config import Settings, get_settings
+
+    get_settings.cache_clear()
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    no_key_settings = Settings(gemini_api_key="")
+    monkeypatch.setattr("app.main.get_settings", lambda: no_key_settings)
+    monkeypatch.setattr("app.services.chat_orchestrator.get_settings", lambda: no_key_settings)
+    monkeypatch.setattr("app.services.profile_extractor.get_settings", lambda: no_key_settings)
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["mode"] == "deterministic_fallback"
+    assert health.json()["gemini_configured"] is False
+
+    sid = "test-zero-key-pension-01"
+
+    # Turn 1: Only age -> asks for missing district, does NOT skip to schemes
+    r1 = client.post("/api/chat", json={"session_id": sid, "transcript": "मेरी उम्र 62 साल है", "language": "hi"})
+    assert r1.status_code == 200
+    d1 = r1.json()
+    assert d1["mode"] == "deterministic_fallback"
+    assert d1["extracted_profile"]["age"] == "62"
+    assert d1["needs_confirmation"] is False
+    assert d1["matched_schemes"] == []
+    assert d1["next_question"] is None  # asked once in reply_text
+
+    # Turn 2: District + widowhood -> triggers confirmation gate
+    r2 = client.post("/api/chat", json={"session_id": sid, "transcript": "मैं सातारा में रहती हूँ, मेरे पति नहीं हैं", "language": "hi"})
+    assert r2.status_code == 200
+    d2 = r2.json()
+    assert d2["mode"] == "deterministic_fallback"
+    assert d2["extracted_profile"]["district"] == "Satara"
+    assert d2["extracted_profile"]["marital_status"] == "Widowed"
+    assert d2["needs_confirmation"] is True
+    assert d2["matched_schemes"] == []
+
+    # Turn 3: Confirm -> matches pension schemes + asks follow-up for BPL/income
+    r3 = client.post("/api/chat", json={"session_id": sid, "transcript": "हाँ सही है", "language": "hi"})
+    assert r3.status_code == 200
+    d3 = r3.json()
+    assert d3["mode"] == "deterministic_fallback"
+    assert d3["needs_confirmation"] is False
+    matched_ids = {s["scheme_id"] for s in d3["matched_schemes"]}
+    assert "widow-pension" in matched_ids
+    assert "senior-citizen-pension" in matched_ids
+    assert d3["next_question"] is not None
+
+    get_settings.cache_clear()
