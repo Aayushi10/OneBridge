@@ -1,10 +1,13 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { Volume2, Square } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useSpeech } from '../../hooks/useSpeech';
 import { sampleNoticeText } from '../../data/mockData';
 import { explainSampleNotice, explainUploadedNotice } from '../../services/api';
 
 export default function NoticeScannerModal() {
-  const { setShowNoticeScanner, t, saveScheme, toggleDoc, language } = useApp();
+  const { setShowNoticeScanner, t, saveScheme, toggleDoc, language, ttsEnabled } = useApp();
+  const { speak, cancelSpeech, isSpeaking } = useSpeech({ language });
   const [step, setStep] = useState('upload'); // upload | preview | analyzing | analysis | error
   const [imagePreview, setImagePreview] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -66,7 +69,27 @@ export default function NoticeScannerModal() {
     setAddedToChecklist(true);
   };
 
+  const buildSpeechText = (res) => {
+    if (!res) return '';
+    const parts = [res.explanation_3_sentences];
+    if (res.deadline) {
+      parts.push(`${t('अंतिम तिथि', 'Deadline')}: ${res.deadline}`);
+    }
+    if (res.action_steps?.length) {
+      parts.push(`${t('अगले कदम', 'Next steps')}: ${res.action_steps.join('. ')}`);
+    }
+    return parts.filter(Boolean).join('. ');
+  };
+
+  useEffect(() => {
+    if (step === 'analysis' && analysis && ttsEnabled) {
+      speak(buildSpeechText(analysis));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, analysis]);
+
   const close = () => {
+    cancelSpeech();
     setShowNoticeScanner(false);
     setStep('upload');
     setImagePreview(null);
@@ -203,7 +226,28 @@ export default function NoticeScannerModal() {
             <div className="p-5 space-y-4">
               {/* Explanation */}
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <p className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-2">📋 {t('सरल भाषा में', 'Plain Language Summary')}</p>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <p className="text-xs font-bold text-blue-700 uppercase tracking-wide">📋 {t('सरल भाषा में', 'Plain Language Summary')}</p>
+                  {isSpeaking ? (
+                    <button
+                      onClick={cancelSpeech}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold transition-colors"
+                      aria-label={t('आवाज़ रोकें', 'Stop Audio')}
+                    >
+                      <Square className="w-3 h-3 fill-current" />
+                      {t('आवाज़ रोकें', 'Stop Audio')}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => speak(buildSpeechText(analysis))}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-800 text-xs font-semibold transition-colors"
+                      aria-label={t('सुनें', 'Listen')}
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      {t('सुनें', 'Listen')}
+                    </button>
+                  )}
+                </div>
                 <p className="text-sm text-blue-900 leading-relaxed">{analysis.explanation_3_sentences}</p>
               </div>
 
@@ -242,12 +286,7 @@ export default function NoticeScannerModal() {
                 </div>
               )}
 
-              {/* Disclaimer */}
-              {analysis.disclaimer && (
-                <p className="text-xs text-gray-400 leading-relaxed">{analysis.disclaimer}</p>
-              )}
-
-              <button onClick={() => setStep('upload')} className="w-full border-2 border-gray-200 text-gray-500 py-2.5 rounded-xl text-sm hover:border-gray-300 transition-colors">
+              <button onClick={() => { cancelSpeech(); setStep('upload'); }} className="w-full border-2 border-gray-200 text-gray-500 py-2.5 rounded-xl text-sm hover:border-gray-300 transition-colors">
                 {t('नई नोटिस स्कैन करें', 'Scan Another Notice')}
               </button>
             </div>

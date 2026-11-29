@@ -50,6 +50,31 @@ export function AppProvider({ children }) {
     setConversation(prev => [...prev, { ...msg, id: Date.now() + Math.random(), time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) }]);
   };
 
+  const upsertConfirmation = (text) => {
+    setConversation(prev => {
+      const idx = prev.findIndex(m => m.type === 'confirmation' && !m.confirmed);
+      const entry = {
+        type: 'confirmation',
+        text,
+        confirmed: false,
+        id: Date.now() + Math.random(),
+        time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      };
+      if (idx !== -1) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], text };
+        return next;
+      }
+      return [...prev, entry];
+    });
+  };
+
+  const markConfirmationsDone = () => {
+    setConversation(prev =>
+      prev.map(m => (m.type === 'confirmation' && !m.confirmed ? { ...m, confirmed: true } : m))
+    );
+  };
+
   const updateProfile = (updates) => {
     setUserProfile(prev => ({ ...prev, ...updates }));
   };
@@ -73,7 +98,7 @@ export function AppProvider({ children }) {
     <AppContext.Provider value={{
       language, setLanguage, t,
       activeTab, setActiveTab,
-      conversation, addMessage, clearConversation,
+      conversation, addMessage, upsertConfirmation, markConfirmationsDone, clearConversation,
       userProfile, updateProfile, profileConfirmed, confirmProfile, setUserProfile,
       voiceState, setVoiceState,
       showNoticeScanner, setShowNoticeScanner,

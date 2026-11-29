@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Check, Pencil, Volume2, Sparkles, FileText, AlertCircle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import SchemeCard from '../schemes/SchemeCard';
@@ -15,6 +15,10 @@ function ProfileChip({ label, value, onEdit }) {
 
 function ConfirmationBubble({ message, onConfirm, onEdit, t }) {
   const [confirmed, setConfirmed] = useState(message.confirmed || false);
+
+  useEffect(() => {
+    if (message.confirmed) setConfirmed(true);
+  }, [message.confirmed]);
 
   if (confirmed) {
     return (

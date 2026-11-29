@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Mic, Square, Keyboard, Send, RotateCcw, Loader2, Volume2, VolumeX, X } from 'lucide-react';
+import { Mic, Square, Keyboard, Send, RotateCcw, Loader2, Volume2, VolumeX, X, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useSpeech } from '../../hooks/useSpeech';
-import { sendChat } from '../../services/api';
+import { sendChat, checkHealth } from '../../services/api';
 import ConversationView from '../conversation/ConversationView';
 
 // ── Animated waveform bars ──────────────────────────────────────────────────
@@ -100,7 +100,8 @@ const QUICK_PROMPTS = [
 // ── Main HomeScreen ─────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const {
-    language, t, addMessage, voiceState, setVoiceState,
+    language, t, addMessage, upsertConfirmation, markConfirmationsDone,
+    voiceState, setVoiceState,
     setShowNoticeScanner, conversation,
     clearConversation, setUserProfile,
     ttsEnabled, setTtsEnabled,
@@ -110,13 +111,22 @@ export default function HomeScreen() {
   const [showKeyboard, setShowKeyboard] = useState(false);
   const [sessionId] = useState(() => `ob-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [sttError, setSttError] = useState(null);
+  const [assistantMode, setAssistantMode] = useState(null); // 'gemini' | 'deterministic_fallback'
   const conversationEndRef = useRef(null);
   const inputRef = useRef(null);
 
   const {
-    startListening, stopListening, isListening, transcript,
-    speak, cancelSpeech, isSpeaking, error: speechError, isSupported,
+    startListening, stopListening, isListening, transcript, langCode,
+    speak, cancelSpeech, isSpeaking, error: speechError, errorCode, clearError, isSupported,
   } = useSpeech({ language });
+
+  useEffect(() => {
+    checkHealth()
+      .then((h) => {
+        if (h?.mode) setAssistantMode(h.mode);
+      })
+      .catch(() => {});
+  }, []);
 
   const speakIfEnabled = useCallback((text) => {
     if (ttsEnabled && text) speak(text);
@@ -141,7 +151,7 @@ export default function HomeScreen() {
     if (speechError) setSttError(speechError);
   }, [speechError]);
 
-  const handleSendText = useCallback(async (textOverride) => {
+  const handleSendText = useCallback(async (textOverride, profileOverrides = null) => {
     const msg = (typeof textOverride === 'string' ? textOverride : inputText).trim();
     if (!msg) return;
     setInputText('');
@@ -150,7 +160,8 @@ export default function HomeScreen() {
     addMessage({ type: 'user', text: msg });
 
     try {
-      const data = await sendChat({ sessionId, transcript: msg, language });
+      const data = await sendChat({ sessionId, transcript: msg, language, profileOverrides });
+      if (data.mode) setAssistantMode(data.mode);
       const mergedProfile = { ...(data.extracted_profile || {}), ...(data.confirmed_profile || {}) };
       setUserProfile({
         age: mergedProfile.age,
@@ -175,6 +186,7 @@ export default function HomeScreen() {
                 district: data.extracted_profile.district,
                 maritalStatus: data.extracted_profile.marital_status,
                 occupation: data.extracted_profile.occupation,
+                annualIncome: data.extracted_profile.annual_income,
                 landholding: data.extracted_profile.landholding,
               }
             : null,
@@ -182,8 +194,10 @@ export default function HomeScreen() {
       }
 
       if (data.needs_confirmation && data.confirmation_prompt) {
-        addMessage({ type: 'confirmation', text: data.confirmation_prompt });
+        upsertConfirmation(data.confirmation_prompt);
         speakIfEnabled(data.confirmation_prompt);
+      } else {
+        markConfirmationsDone();
       }
 
       if (data.matched_schemes?.length > 0) {
@@ -195,7 +209,11 @@ export default function HomeScreen() {
         });
       }
 
-      if (data.next_question && !data.needs_confirmation) {
+      const hasDistinctNextQuestion =
+        data.next_question &&
+        data.next_question.trim() !== (data.reply_text || '').trim();
+
+      if (hasDistinctNextQuestion && !data.needs_confirmation) {
         addMessage({ type: 'assistant', text: data.next_question });
         speakIfEnabled(`${data.reply_text || ''} ${data.next_question}`.trim());
       } else if (data.reply_text && !data.needs_confirmation) {
@@ -212,25 +230,52 @@ export default function HomeScreen() {
     } finally {
       setVoiceState('idle');
     }
-  }, [inputText, sessionId, language, addMessage, setVoiceState, setUserProfile, speakIfEnabled, t]);
+  }, [inputText, sessionId, language, addMessage, upsertConfirmation, markConfirmationsDone, setVoiceState, setUserProfile, speakIfEnabled, t]);
 
   const handleMicClick = () => {
     cancelSpeech();
     if (voiceState === 'idle') {
       if (!isSupported.stt) {
-        setSttError(t('Chrome/Edge में खोलें', 'Open in Chrome or Edge'));
+        setSttError(t('इस ब्राउज़र में वॉइस इनपुट उपलब्ध नहीं है। Chrome/Edge खोलें या नीचे टाइप करें।', 'Voice input unsupported in this browser. Open in Chrome/Edge or type below.'));
         setShowKeyboard(true);
         return;
       }
       setSttError(null);
+      clearError();
       startListening();
     } else if (voiceState === 'listening') {
       stopListening();
     }
   };
 
+  const handleRetryMic = () => {
+    setSttError(null);
+    clearError();
+    startListening();
+  };
+
+  const modeBadge = assistantMode ? (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+        assistantMode === 'deterministic_fallback'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      }`}
+      title={
+        assistantMode === 'deterministic_fallback'
+          ? t('बिना Gemini API कुंजी के ऑफ़लाइन नियमों से चल रहा है', 'Running with deterministic rules (no Gemini API key)')
+          : t('Gemini AI + नियमों से संचालित', 'Powered by Gemini AI + deterministic rules')
+      }
+    >
+      <ShieldCheck className="w-3 h-3" />
+      {assistantMode === 'deterministic_fallback'
+        ? t('नियम मोड (बिना API कुंजी)', 'Deterministic Fallback (No API Key)')
+        : t('Gemini AI + नियम', 'Gemini AI + Rules')}
+    </span>
+  ) : null;
+
   const handleConfirmProfileMessage = () => {
-    handleSendText(language === 'hi' ? 'हाँ, सही है' : 'Yes, correct');
+    handleSendText(language === 'hi' ? 'हाँ, सही है' : 'Yes, correct', { confirmed: true });
   };
 
   const handleEditProfile = () => {
@@ -245,9 +290,13 @@ export default function HomeScreen() {
     return (
       <div className="flex-1 flex flex-col items-center justify-between px-4 py-6 overflow-y-auto">
         {/* Top spacer + status bar */}
-        <div className="w-full flex justify-end">
+        <div className="w-full flex items-center justify-between gap-2">
+          <div>{modeBadge}</div>
           <button
-            onClick={() => setTtsEnabled(v => !v)}
+            onClick={() => {
+              if (ttsEnabled) cancelSpeech();
+              setTtsEnabled(v => !v);
+            }}
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
               ttsEnabled ? 'text-indigo-600 bg-indigo-50' : 'text-slate-400 bg-slate-100'
             }`}
@@ -260,9 +309,13 @@ export default function HomeScreen() {
         {/* Center — the Orb is everything */}
         <div className="flex flex-col items-center gap-6 flex-1 justify-center w-full">
           {/* Live transcript while listening */}
-          <div className="h-10 flex items-center justify-center">
+          <div className="min-h-[3.25rem] flex items-center justify-center">
             {isListening ? (
               <div className="flex flex-col items-center gap-2 animate-fade-in">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                  {t(`सुन रहा हूँ (${langCode})…`, `Listening (${langCode})…`)}
+                </span>
                 <WaveformBars active={true} />
                 {transcript && (
                   <p className="text-sm text-slate-700 font-medium text-center max-w-xs">"{transcript}"</p>
@@ -270,20 +323,34 @@ export default function HomeScreen() {
               </div>
             ) : voiceState === 'processing' ? (
               <WaveformBars active={false} />
-            ) : voiceState === 'responding' && isSpeaking ? (
+            ) : isSpeaking ? (
               <div className="flex items-center gap-2">
                 <WaveformBars active={true} />
-                <button onClick={cancelSpeech} className="ml-2 text-slate-400 hover:text-rose-500 transition-colors">
-                  <X className="w-4 h-4" />
+                <button
+                  onClick={cancelSpeech}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium transition-colors"
+                  aria-label={t('आवाज़ रोकें', 'Stop Audio')}
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  {t('आवाज़ रोकें', 'Stop Audio')}
                 </button>
               </div>
             ) : null}
           </div>
 
-          {/* Error */}
+          {/* Error + Retry */}
           {sttError && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2 text-xs text-rose-700 max-w-xs text-center">
-              {sttError}
+            <div className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2 text-xs text-rose-700 max-w-xs text-center flex flex-col items-center gap-2">
+              <span>{sttError}</span>
+              {errorCode !== 'unsupported' && isSupported.stt && (
+                <button
+                  onClick={handleRetryMic}
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  {t('पुनः प्रयास करें', 'Retry')}
+                </button>
+              )}
             </div>
           )}
 
@@ -355,6 +422,11 @@ export default function HomeScreen() {
   // ── ACTIVE CONVERSATION STATE ───────────────────────────────────────────────
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden">
+      {modeBadge && (
+        <div className="px-4 pt-2 flex justify-center flex-shrink-0">
+          {modeBadge}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto scheme-scroll">
         <div className="max-w-3xl mx-auto w-full pb-4">
           <ConversationView
@@ -369,16 +441,29 @@ export default function HomeScreen() {
       {/* Compact floating dock */}
       <div className="px-4 pb-4 pt-2 flex-shrink-0">
         <div className="max-w-2xl mx-auto">
-          {/* Error */}
+          {/* Error + Retry */}
           {sttError && (
-            <div className="mb-2 bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 text-xs text-rose-700 text-center">
-              {sttError}
+            <div className="mb-2 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-xs text-rose-700 flex items-center justify-between gap-2">
+              <span>{sttError}</span>
+              {errorCode !== 'unsupported' && isSupported.stt && (
+                <button
+                  onClick={handleRetryMic}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold flex-shrink-0 transition-colors"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  {t('पुनः प्रयास', 'Retry')}
+                </button>
+              )}
             </div>
           )}
 
           {/* Transcript / speaking indicator */}
           {isListening && (
             <div className="mb-2 flex flex-col items-center gap-1 animate-fade-in">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-semibold">
+                <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                {t(`सुन रहा हूँ (${langCode})…`, `Listening (${langCode})…`)}
+              </span>
               <WaveformBars active={true} />
               {transcript && <p className="text-xs text-slate-600 text-center">"{transcript}"</p>}
             </div>
@@ -387,8 +472,13 @@ export default function HomeScreen() {
           {isSpeaking && (
             <div className="mb-2 flex items-center justify-center gap-2">
               <WaveformBars active={true} />
-              <button onClick={cancelSpeech} className="text-slate-400 hover:text-rose-500 transition-colors ml-1">
-                <X className="w-4 h-4" />
+              <button
+                onClick={cancelSpeech}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium transition-colors"
+                aria-label={t('आवाज़ रोकें', 'Stop Audio')}
+              >
+                <Square className="w-3 h-3 fill-current" />
+                {t('आवाज़ रोकें', 'Stop Audio')}
               </button>
             </div>
           )}
