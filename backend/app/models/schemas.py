@@ -69,6 +69,10 @@ class ChatResponse(BaseModel):
     session_id: str
     reply_text: str
     language: str
+    mode: str = Field(
+        "deterministic_fallback",
+        description="'gemini' when Gemini enhanced the reply, or 'deterministic_fallback' when running without an API key or on fallback.",
+    )
     extracted_profile: ExtractedProfile
     confirmed_profile: ExtractedProfile
     needs_confirmation: bool = False

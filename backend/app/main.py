@@ -52,10 +52,14 @@ async def validation_exception_handler(_request: Request, exc: RequestValidation
 
 @app.get("/health", tags=["Health"], summary="Health check")
 async def health_check() -> dict:
+    current = get_settings()
+    gemini_configured = bool(current.gemini_api_key)
     return {
         "status": "ok",
-        "service": settings.app_name,
-        "version": settings.app_version,
+        "service": current.app_name,
+        "version": current.app_version,
+        "gemini_configured": gemini_configured,
+        "mode": "gemini" if gemini_configured else "deterministic_fallback",
     }
 
 

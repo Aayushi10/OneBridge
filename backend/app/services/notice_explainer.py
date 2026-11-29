@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import io
+import json
+import logging
+import re
 from typing import Tuple
 
 from PIL import Image, UnidentifiedImageError
 
+from app.core.config import get_settings
 from app.models.schemas import NoticeExplanationResponse
+
+log = logging.getLogger(__name__)
 
 DISCLAIMER_HI = (
     "अस्वीकरण: यह जानकारी केवल सरल समझ और प्रदर्शन उद्देश्य के लिए है। "
@@ -99,10 +105,61 @@ def validate_and_explain_uploaded_notice(
 
     if width < 100 or height < 100:
         return False, (
-            "इमेज का रिज़ॉल्यूशन बहुत कम है ({width}x{height})। कृपया बड़ी और स्पष्ट फोटो अपलोड करें।"
+            f"इमेज का रिज़ॉल्यूशन बहुत कम है ({width}x{height})। कृपया बड़ी और स्पष्ट फोटो अपलोड करें।"
             if language == "hi"
             else f"Image resolution is too low ({width}x{height}px) to read notice text reliably. Please upload a clearer photo."
         )
+
+    # Try Gemini Vision to read and explain the actual uploaded notice
+    settings = get_settings()
+    if settings.gemini_api_key:
+        try:
+            from google import genai  # type: ignore
+            from google.genai import types  # type: ignore
+
+            client = genai.Client(
+                api_key=settings.gemini_api_key,
+                http_options=types.HttpOptions(
+                    timeout=8000,
+                    retry_options=types.HttpRetryOptions(attempts=1),
+                ),
+            )
+            mime = content_type or "image/jpeg"
+            lang_name = "Hindi (Devanagari script)" if language == "hi" else "English"
+            prompt = (
+                f"You are OneBridge, helping a citizen of Maharashtra understand an official government notice. "
+                f"Read this notice image and reply ONLY with a valid JSON object in {lang_name} with keys:\n"
+                '- "explanation_3_sentences": simple 3-sentence explanation of what the notice says and why.\n'
+                '- "deadline": important deadline date/timeframe mentioned (or "Not specified" / "उल्लिखित नहीं").\n'
+                '- "is_urgent": boolean (true if there is an action deadline).\n'
+                '- "action_steps": list of 3 short, clear next steps for the citizen.\n'
+                "If the image is NOT a readable document/notice, set explanation_3_sentences to explain that clearly."
+            )
+            resp = client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=[
+                    types.Part.from_bytes(data=file_bytes, mime_type=mime),
+                    prompt,
+                ],
+            )
+            raw = (resp.text or "").strip()
+            if raw.startswith("```"):
+                raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.DOTALL).strip()
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and parsed.get("explanation_3_sentences"):
+                return True, NoticeExplanationResponse(
+                    source="upload",
+                    language=language,
+                    explanation_3_sentences=str(parsed["explanation_3_sentences"]),
+                    deadline=str(parsed.get("deadline") or (
+                        "नोटिस पर छपी अंतिम तिथि जांचें" if language == "hi" else "Check the date printed on the notice"
+                    )),
+                    is_urgent=bool(parsed.get("is_urgent", True)),
+                    action_steps=[str(s) for s in (parsed.get("action_steps") or [])][:5],
+                    disclaimer=DISCLAIMER_HI if language == "hi" else DISCLAIMER_EN,
+                )
+        except Exception as exc:
+            log.warning("Gemini vision notice explanation failed, using fallback: %s", exc)
 
     name_hint = filename or "uploaded notice"
     if language == "en":
