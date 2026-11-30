@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mic, Compass, BookmarkCheck, FileText, Volume2, VolumeX, Languages, UserCheck, Sparkles, Download } from 'lucide-react';
+import { Mic, Compass, BookmarkCheck, FileText, Volume2, VolumeX, UserCheck, Sparkles, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
@@ -110,14 +110,34 @@ export default function Sidebar() {
 
         {/* Language + TTS row */}
         <div className="flex gap-2">
-          <button
-            onClick={() => setLanguage(l => (l === 'hi' ? 'en' : 'hi'))}
-            className="flex-1 flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
-            aria-label="Toggle language"
+          <div
+            className="flex-1 flex items-center bg-slate-100 p-1 rounded-xl gap-1"
+            role="group"
+            aria-label="Language"
           >
-            <Languages className="w-3.5 h-3.5 text-indigo-600" />
-            <span>{language === 'hi' ? 'EN' : 'हिं'}</span>
-          </button>
+            <button
+              onClick={() => setLanguage('hi')}
+              aria-pressed={language === 'hi'}
+              className={`flex-1 h-7 rounded-lg text-xs font-semibold transition-all ${
+                language === 'hi'
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              हिं
+            </button>
+            <button
+              onClick={() => setLanguage('en')}
+              aria-pressed={language === 'en'}
+              className={`flex-1 h-7 rounded-lg text-xs font-semibold transition-all ${
+                language === 'en'
+                  ? 'bg-white text-indigo-700 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              EN
+            </button>
+          </div>
           <button
             onClick={() => setTtsEnabled(v => !v)}
             className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${

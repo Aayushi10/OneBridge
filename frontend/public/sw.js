@@ -1,5 +1,5 @@
 // OneBridge Service Worker — provides offline shell + asset caching
-const CACHE_NAME = 'onebridge-v1';
+const CACHE_NAME = 'onebridge-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

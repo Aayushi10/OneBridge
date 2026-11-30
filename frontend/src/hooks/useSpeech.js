@@ -91,13 +91,20 @@ export function useSpeech({ language = 'hi' } = {}) {
     };
   }, [clearListenTimeout]);
 
-  // Stop active listening if language switches mid-recording
+  // Stop active listening and clear stale transcript if language switches
   useEffect(() => {
     if (isListening) {
       clearListenTimeout();
-      recognitionRef.current?.abort();
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // ignore
+      }
       setIsListening(false);
     }
+    setTranscript('');
+    setError(null);
+    setErrorCode(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language]);
 

@@ -3,7 +3,25 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 const AppContext = createContext(null);
 
 export function AppProvider({ children }) {
-  const [language, setLanguage] = useState('hi'); // 'hi' | 'en'
+  const [language, setLanguage] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ob_language');
+      return saved === 'en' || saved === 'hi' ? saved : 'hi';
+    } catch {
+      return 'hi';
+    }
+  }); // 'hi' | 'en'
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ob_language', language);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
   const [activeTab, setActiveTab] = useState('home');
   const [conversation, setConversation] = useState([]);
   const [userProfile, setUserProfile] = useState({});

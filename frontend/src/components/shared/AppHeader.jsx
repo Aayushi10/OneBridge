@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Languages, User, Volume2, VolumeX, Sparkles, Download } from 'lucide-react';
+import { FileText, User, Volume2, VolumeX, Sparkles, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
@@ -51,14 +51,34 @@ export default function AppHeader() {
         </button>
 
         {/* Language */}
-        <button
-          onClick={() => setLanguage(l => (l === 'hi' ? 'en' : 'hi'))}
-          className="bg-slate-100 hover:bg-slate-200 text-slate-700 w-12 h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
-          aria-label="Toggle language"
+        <div
+          className="flex items-center bg-slate-100 p-0.5 rounded-lg h-9 gap-0.5"
+          role="group"
+          aria-label="Language"
         >
-          <Languages className="w-3.5 h-3.5 text-indigo-600" />
-          <span>{language === 'hi' ? 'EN' : 'हिं'}</span>
-        </button>
+          <button
+            onClick={() => setLanguage('hi')}
+            aria-pressed={language === 'hi'}
+            className={`px-2 h-8 rounded-md text-xs font-semibold transition-all ${
+              language === 'hi'
+                ? 'bg-white text-indigo-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            हिं
+          </button>
+          <button
+            onClick={() => setLanguage('en')}
+            aria-pressed={language === 'en'}
+            className={`px-2 h-8 rounded-md text-xs font-semibold transition-all ${
+              language === 'en'
+                ? 'bg-white text-indigo-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            EN
+          </button>
+        </div>
 
         {/* Notice */}
         <button

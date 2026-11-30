@@ -141,8 +141,19 @@ export default function HomeScreen() {
   }, [isListening, setVoiceState]);
 
   useEffect(() => {
-    if (!isListening && transcript && voiceState === 'listening') {
-      handleSendText(transcript);
+    cancelSpeech();
+    setSttError(null);
+    if (voiceState === 'listening') setVoiceState('idle');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language]);
+
+  useEffect(() => {
+    if (!isListening && voiceState === 'listening') {
+      if (transcript) {
+        handleSendText(transcript);
+      } else {
+        setVoiceState('idle');
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isListening, transcript]);
