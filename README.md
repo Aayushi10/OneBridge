@@ -4,7 +4,7 @@
 <!-- <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/579d9dbb-4f45-4237-a3dd-80d2cd00ba25"/> -->
 <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/cbe1ea53-ed04-4aa6-b168-0f406f642681" />
 
-**Theme:** Civic Services
+**Theme:** Public Infrastructure and Civic Services
 
 > *"Government services, as easy as asking a question."*
 
