@@ -1,6 +1,7 @@
 import React from 'react';
-import { FileText, Languages, User, Volume2, VolumeX, Sparkles } from 'lucide-react';
+import { FileText, Languages, User, Volume2, VolumeX, Sparkles, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 
 export default function AppHeader() {
   const {
@@ -10,6 +11,8 @@ export default function AppHeader() {
     setShowProfileModal,
     userProfile,
   } = useApp();
+
+  const { canInstall, promptInstall } = usePWAInstall();
 
   const hasProfile = userProfile && Object.values(userProfile || {}).some(Boolean);
 
@@ -25,6 +28,17 @@ export default function AppHeader() {
 
       {/* Controls — icon-only except lang toggle */}
       <div className="flex items-center gap-1.5 flex-shrink-0">
+        {/* Install App */}
+        {canInstall && (
+          <button
+            onClick={promptInstall}
+            className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center transition-colors hover:bg-indigo-100"
+            aria-label="Install App"
+            title="Install App"
+          >
+            <Download className="w-4 h-4" />
+          </button>
+        )}
         {/* TTS */}
         <button
           onClick={() => setTtsEnabled(v => !v)}

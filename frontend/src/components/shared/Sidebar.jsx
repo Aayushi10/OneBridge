@@ -1,6 +1,7 @@
 import React from 'react';
-import { Mic, Compass, BookmarkCheck, FileText, Volume2, VolumeX, Languages, UserCheck, Sparkles } from 'lucide-react';
+import { Mic, Compass, BookmarkCheck, FileText, Volume2, VolumeX, Languages, UserCheck, Sparkles, Download } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { usePWAInstall } from '../../hooks/usePWAInstall';
 
 export default function Sidebar() {
   const {
@@ -14,6 +15,8 @@ export default function Sidebar() {
     profileConfirmed,
     t,
   } = useApp();
+
+  const { canInstall, promptInstall } = usePWAInstall();
 
   const navItems = [
     { id: 'home', icon: Mic, labelHi: 'बोलें', labelEn: 'Talk' },
@@ -125,6 +128,17 @@ export default function Sidebar() {
             {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
         </div>
+
+        {/* Install App */}
+        {canInstall && (
+          <button
+            onClick={promptInstall}
+            className="w-full flex items-center justify-center gap-2 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{t('ऐप इंस्टॉल करें', 'Install App')}</span>
+          </button>
+        )}
       </div>
     </aside>
   );

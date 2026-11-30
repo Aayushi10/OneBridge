@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="url(#grad)"/>
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4f46e5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7c3aed;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <!-- Mic body -->
+  <rect x="216" y="128" width="80" height="152" rx="40" fill="white"/>
+  <!-- Mic arc -->
+  <path d="M176 288 Q176 368 256 368 Q336 368 336 288" stroke="white" stroke-width="24" fill="none" stroke-linecap="round"/>
+  <!-- Mic stand -->
+  <line x1="256" y1="368" x2="256" y2="408" stroke="white" stroke-width="24" stroke-linecap="round"/>
+  <line x1="208" y1="408" x2="304" y2="408" stroke="white" stroke-width="24" stroke-linecap="round"/>
+</svg>
