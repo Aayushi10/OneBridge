@@ -1,38 +1,48 @@
-# OneBridge — Voice-First Civic Services Assistant for Maharashtra
+<div align="center">
+   
+# 🤖 OneBridge - Voice-First Civic Services Assistant 
+<!-- <img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/579d9dbb-4f45-4237-a3dd-80d2cd00ba25"/> -->
+<img width="200" height="200" alt="image" src="https://github.com/user-attachments/assets/cbe1ea53-ed04-4aa6-b168-0f406f642681" />
 
-**Theme:** Public Infrastructure and Civic Services
+**Theme:** Civic Services
 
-**OneBridge** is a voice-first, bilingual (Hindi & English) civic services assistant designed to help citizens in Maharashtra discover government welfare schemes, understand official government notices, and prepare application document checklists — simply by speaking, without navigating complex portals or filling long forms.
+> *"Government services, as easy as asking a question."*
 
-### Key Capabilities
-- **Voice-First Multi-Turn Assistant:** Citizens speak in Hindi or English (`Web Speech API` STT & TTS) to share their age, district, occupation, income, or family situation.
+</div>
+
+**OneBridge** is a voice-first, multilingual civic services assistant designed to help citizens in India discover government welfare schemes, understand official government notices, and prepare application document checklists, simply by speaking, without navigating complex portals or filling out long forms.
+
+---
+
+### 🛡️ Deck & Video URLs
+
+- **Video:** [OneBridge_Demo](video-url.com)
+- **Deck:** [BlackBox_OneBridge_Desk.pdf](https://drive.google.com/file/d/1pcDBDt4zCmNn6K47LQeiqesP2hWoj2ll/view?usp=sharing)
+- **Live URL:** `[Add Live URL here if deployed]`
+
+---
+
+### 🌟 Key Capabilities
+- **Voice-First Multi-Turn Assistant:** Citizens speak in Hindi or English (Web Speech API STT & TTS) to share their age, district, occupation, income, or family situation.
 - **Explicit Confirmation Before Matching:** Extracted citizen details are displayed as editable chips and confirmed before matching schemes.
-- **Maharashtra Scheme Matching & Discovery:** Matches curated Maharashtra & central schemes (Widow Pension, Senior Citizen Pension, PM-KISAN, Namo Shetkari, Ladki Bahin, MJPJAY Health, etc.) with *"Potential Eligibility — Not Guaranteed"* disclaimers.
+- **Maharashtra Scheme Matching & Discovery:** Matches curated Maharashtra & central schemes (Widow Pension, Senior Citizen Pension, PM-KISAN, Namo Shetkari, Ladki Bahin, MJPJAY Health, etc.) with "Potential Eligibility, Not Guaranteed" disclaimers.
 - **Government Notice Scanner:** Explains uploaded notice images (or the built-in sample pension rejection notice) in 3 simple sentences with deadlines and action steps.
 - **My Services Dashboard:** Persists saved schemes and document checklists locally in the browser.
 
 ---
 
-## Deck & Video URLs
-
-- **YouTube Demo Video (≤ 3 min):** `[Add YouTube Public/Unlisted URL here]`
-- **Pitch Deck (PDF):** `[Add Pitch Deck link / filename here]`
-- **Live Demo URL (Optional):** `[Add Live URL here if deployed]`
-
----
-
-## Tech Stack Used
+### 🛠 Tech Stack Used
 
 | Layer | Technology |
 |---|---|
 | **Frontend** | React 18, Vite 4, Tailwind CSS, Lucide Icons, Web Speech API (STT & TTS) |
-| **Backend** | Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Pillow, `uv` |
-| **AI / NLU (Optional)** | Google Gemini (`gemini-3.8-flash`) via `google-genai` for conversational replies, NLU profile extraction fallback, and Vision notice reading — with full deterministic fallback when no API key is set |
+| **Backend** | Python 3.11+, FastAPI, Pydantic v2, Uvicorn, Pillow, uv |
+| **AI / NLU (Optional)** | Google Gemini (gemini-3.8-flash) via google-genai for conversational replies, NLU profile extraction fallback, and Vision notice reading — with full deterministic fallback when no API key is set |
 | **Containerization** | Docker & Docker Compose (Nginx for frontend, Uvicorn for backend) |
 
 ---
 
-## Docker Setup & Run Commands
+### 🚀 Docker Setup & Run Commands
 
 OneBridge starts cleanly with **no `.env` file and no secret API keys required** (when `GEMINI_API_KEY` is not set, all features automatically use deterministic rule-based extraction, matching, and demo notice explanations).
 
@@ -67,7 +77,7 @@ docker compose down
    docker compose up --build
    ```
 
-### Environment Variables (`backend/.env.example`)
+### 🔑 Environment Variables (`backend/.env.example`)
 
 | Variable | Default | Description |
 |---|---|---|
@@ -81,17 +91,11 @@ docker compose down
 | `GEMINI_API_KEY` | *(empty)* | Optional Google Gemini API key |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
 
-*(Tip: Voice input/output uses the browser's Web Speech API — open http://localhost:5173 in **Google Chrome** or **Microsoft Edge** for the best microphone experience.)*
+(Tip: Voice input/output uses the browser's Web Speech API. Open http://localhost:5173 in **Google Chrome** or **Microsoft Edge** for the best microphone experience.)
 
 ---
 
-## Contributors
+### 🤠 Team - `BlackBox`
 
 - **Aayushi Gupta** ([@Aayushi10](https://github.com/Aayushi10))
 - **Joy Almeida** ([@j0sal](https://github.com/j0sal))
-
----
-
-## Team Name
-
-- **Team:** `BlackBox`
